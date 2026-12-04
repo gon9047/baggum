@@ -123,7 +123,14 @@ input[type=range]{width:100%;accent-color:var(--sky);min-height:32px}
     <!-- 음악 -->
     <div data-panel="audio" class="hide">
       <h2>음악 설정</h2>
-      <p class="note" style="margin:-6px 0 14px">영상 파일을 넣으면 소리만 뽑아 MP3로 만들어요.</p>
+      <p class="note" style="margin:-6px 0 14px">영상 파일을 넣으면 소리만 뽑아 음악 파일로 만들어요.</p>
+      <div class="f"><span class="lb">바꿀 형식</span><div class="seg">
+        <label><input type="radio" name="afmt" value="mp3" checked><span>MP3</span></label>
+        <label class="ff hide"><input type="radio" name="afmt" value="m4a"><span>M4A</span></label>
+        <label class="ff hide"><input type="radio" name="afmt" value="wav"><span>WAV</span></label>
+        <label class="ff hide"><input type="radio" name="afmt" value="flac"><span>FLAC</span></label>
+        <label class="ff hide"><input type="radio" name="afmt" value="ogg"><span>OGG</span></label></div>
+        <p class="note ff hide">WAV·FLAC는 음질 손실이 없는 대신 용량이 커요.</p></div>
       <div class="f"><span class="lb">음질</span><div class="seg">
         <label><input type="radio" name="akbps" value="96"><span>96k</span></label>
         <label><input type="radio" name="akbps" value="128"><span>128k</span></label>
@@ -143,7 +150,10 @@ input[type=range]{width:100%;accent-color:var(--sky);min-height:32px}
       <div class="f"><span class="lb">바꿀 형식</span><div class="seg">
         <label><input type="radio" name="vfmt" value="mp4" checked><span>MP4</span></label>
         <label><input type="radio" name="vfmt" value="webm"><span>WEBM</span></label>
-        <label><input type="radio" name="vfmt" value="gif"><span>GIF</span></label></div>
+        <label><input type="radio" name="vfmt" value="gif"><span>GIF</span></label>
+        <label class="ff hide"><input type="radio" name="vfmt" value="mov"><span>MOV</span></label>
+        <label class="ff hide"><input type="radio" name="vfmt" value="avi"><span>AVI</span></label>
+        <label class="ff hide"><input type="radio" name="vfmt" value="mkv"><span>MKV</span></label></div>
         <p class="note" id="vfmtNote"></p></div>
       <div id="gifOpts" class="hide">
       <div class="f"><label for="gw">GIF 가로 크기</label><select id="gw">
@@ -168,7 +178,7 @@ input[type=range]{width:100%;accent-color:var(--sky);min-height:32px}
       <div id="vidOpts2">
       <label class="ck"><input type="checkbox" id="vmute">소리 없이 저장 (무음 영상)</label>
       <p class="note" style="margin:0 0 10px">소리만 MP3로 뽑으려면 <button type="button" id="toAudio" style="min-height:36px;padding:0 10px;font-size:13px;margin-left:4px">음악 탭으로 가기 →</button></p>
-      <p class="note">영상은 재생하면서 다시 녹화하는 방식이라 영상 길이만큼 걸려요. 변환 중에는 이 화면을 켜 두세요.</p>
+      <p class="note" id="vNote">영상은 재생하면서 다시 녹화하는 방식이라 영상 길이만큼 걸려요. 변환 중에는 이 화면을 켜 두세요.</p>
       </div>
     </div>
   </aside>
@@ -261,8 +271,8 @@ const DROP={
   pdf:['PDF 파일을 끌어다 놓거나 눌러서 고르세요','여러 개를 한꺼번에 넣을 수 있어요','application/pdf,.pdf'],
   pdfimg:['사진을 넣으면 PDF 하나로 묶어요','JPG · PNG · HEIC · 넣은 순서대로 쪽이 돼요','image/*,.heic,.heif'],
   trans:['번역할 사진이나 PDF를 넣으세요','메뉴판 · 안내문 · 외국어 수업 자료 · PDF 문서','image/*,.heic,.heif,application/pdf,.pdf'],
-  audio:['음악이나 영상을 넣으면 MP3로 바꿔요','MP3 · WAV · M4A · AAC · OGG · FLAC · MP4/MOV 영상에서 소리만 뽑기','audio/*,video/*,.m4a,.flac'],
-  video:['영상을 여기에 끌어다 놓거나 눌러서 고르세요','MP4 · MOV · WEBM · GIF 만들기 · 해상도 낮추기 · 구간 자르기 · 무음 영상','video/*,.mov']
+  audio:['음악이나 영상을 넣으면 MP3로 바꿔요','MP3 · WAV · M4A · AAC · OGG · FLAC · WMA · 영상에서 소리만 뽑기','audio/*,video/*,.m4a,.flac,.wma,.mkv,.avi'],
+  video:['영상을 여기에 끌어다 놓거나 눌러서 고르세요','MP4 · MOV · WEBM · GIF 만들기 · 해상도 낮추기 · 구간 자르기 · 무음 영상','video/*,.mov,.avi,.mkv,.wmv,.flv']
 };
 
 let toastT;
@@ -308,16 +318,19 @@ $$('input[name=ifmt]').forEach(i=>i.addEventListener('change',syncImg));
 $('#isize').addEventListener('change',syncImg);
 $('#iq').addEventListener('input',e=>$('#iqv').textContent=e.target.value);
 
+/* 빠른 엔진(ffmpeg): 실제 사이트에서만 */
+const FF=!inClaude&&/^https?:/.test(location.protocol);
 /* 영상 녹화 형식 지원 확인 */
 const MIMES={mp4:['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4;codecs=avc1,mp4a','video/mp4'],webm:['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm']};
 const pickMime=f=>window.MediaRecorder?MIMES[f].find(t=>{try{return MediaRecorder.isTypeSupported(t)}catch(e){return false}}):null;
 {
-  const ok={mp4:!!pickMime('mp4'),webm:!!pickMime('webm')};
+  const ok={mp4:FF||!!pickMime('mp4'),webm:FF||!!pickMime('webm')};
+  if(FF){$$('.ff').forEach(e=>e.classList.remove('hide'));$('#vNote').textContent='빠른 엔진으로 변환해요. 처음 한 번은 엔진(약 30MB)을 내려받느라 조금 걸려요. 휴대폰에서 아주 큰 영상은 멈출 수 있어요.'}
   $$('input[name=vfmt]').forEach(i=>{i.disabled=i.value!=='gif'&&!ok[i.value]});
   const syncVid=()=>{const gif=val('vfmt')==='gif';$('#gifOpts').classList.toggle('hide',!gif);$('#vidOpts').classList.toggle('hide',gif);$('#vidOpts2').classList.toggle('hide',gif)};
   $$('input[name=vfmt]').forEach(i=>i.addEventListener('change',syncVid));
   if(!ok.mp4&&ok.webm)document.querySelector('input[name=vfmt][value=webm]').checked=true;
-  $('#vfmtNote').textContent=!window.MediaRecorder?'이 브라우저는 영상 변환을 지원하지 않아요. 크롬이나 사파리 최신 버전에서 열어 주세요.':!ok.mp4?'이 브라우저는 MP4를 만들 수 없어 WEBM으로 저장해요. MP4가 필요하면 크롬 최신판이나 사파리를 쓰세요.':'MP4는 휴대폰·PC 어디서나 재생돼요.';
+  $('#vfmtNote').textContent=FF?'MP4는 휴대폰·PC 어디서나 재생돼요.':!window.MediaRecorder?'이 브라우저는 영상 변환을 지원하지 않아요. 크롬이나 사파리 최신 버전에서 열어 주세요.':!ok.mp4?'이 브라우저는 MP4를 만들 수 없어 WEBM으로 저장해요. MP4가 필요하면 크롬 최신판이나 사파리를 쓰세요.':'MP4는 휴대폰·PC 어디서나 재생돼요.';
 }
 
 /* 파일 넣기 */
@@ -326,8 +339,8 @@ function accepts(f){
   if(mode==='image')return isImg(f);
   if(mode==='pdf')return $('#pop').value==='fromimg'?isImg(f):isPdf(f);
   if(mode==='trans')return isImg(f)||isPdf(f);
-  if(mode==='audio')return t.startsWith('audio/')||t.startsWith('video/')||/\.(mp3|wav|m4a|aac|ogg|flac|mp4|mov|webm)$/.test(n);
-  return t.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv)$/.test(n);
+  if(mode==='audio')return t.startsWith('audio/')||t.startsWith('video/')||/\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|wma|aiff?|amr|mp4|mov|webm|mkv|avi)$/.test(n);
+  return t.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv|avi|wmv|flv|3gp|mpe?g|ts)$/.test(n);
 }
 function addFiles(list){
   let skip=0;
@@ -495,11 +508,84 @@ function getRange(sId,eId,dur){
   if(s>=e)throw new Error('시작 시간이 끝 시간보다 앞이어야 해요 (길이 '+fmtT(dur)+')');
   return [s,e];
 }
+/* ---------- 빠른 엔진 (ffmpeg.wasm) ---------- */
+const IN='\u0000IN';
+const extOf=f=>((f.name.match(/\.([a-z0-9]{1,5})$/i)||[])[1]||'bin').toLowerCase();
+const CORE=['https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm/','https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/esm/'];
+let ffP=null,ffLoadIt=null;
+async function fetchBlobURL(url,type,onP){
+  const r=await fetch(url);if(!r.ok)throw new Error('HTTP '+r.status);
+  const total=+r.headers.get('content-length')||0;
+  if(!r.body||!onP)return URL.createObjectURL(new Blob([await r.arrayBuffer()],{type}));
+  const rd=r.body.getReader(),parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;onP(got,total)}
+  return URL.createObjectURL(new Blob(parts,{type}));
+}
+function getFF(){
+  if(!ffP)ffP=(async()=>{
+    const {FFmpeg}=await import('./ffmpeg/index.js');
+    let last;
+    for(const base of CORE){
+      try{
+        const coreURL=await fetchBlobURL(base+'ffmpeg-core.js','text/javascript');
+        const wasmURL=await fetchBlobURL(base+'ffmpeg-core.wasm','application/wasm',(g,t)=>{if(ffLoadIt)setProg(ffLoadIt,.1*(t?g/t:0),'빠른 엔진 내려받는 중 '+(t?Math.round(100*g/t)+'%':fmtB(g))+' (처음 한 번만)')});
+        const ff=new FFmpeg();await ff.load({coreURL,wasmURL});return ff;
+      }catch(e){last=e}
+    }
+    throw last||new Error('load');
+  })().catch(()=>{ffP=null;const err=new Error('빠른 엔진을 불러오지 못했어요. 인터넷 연결 후 다시 해 주세요');err.ffLoad=true;throw err});
+  return ffP;
+}
+async function ffRun(it,args,outName,mime){
+  ffLoadIt=it;setProg(it,.02,'빠른 엔진 준비 중');
+  let ff;try{ff=await getFF()}finally{ffLoadIt=null}
+  const inName='in.'+extOf(it.file),full=args.map(a=>a===IN?inName:a);
+  setProg(it,.1,'파일 읽는 중');
+  await ff.writeFile(inName,new Uint8Array(await it.file.arrayBuffer()));
+  const onP=({progress})=>{if(progress>=0&&progress<=1)setProg(it,.1+.88*progress,'변환 중 '+Math.round(progress*100)+'%')};
+  ff.on('progress',onP);
+  let code;
+  try{code=await ff.exec(full)}
+  catch(e){try{ff.terminate()}catch(x){}ffP=null;throw new Error('기기 메모리가 부족해 멈췄어요. 더 짧게 자르거나 PC에서 해 주세요')}
+  finally{ff.off('progress',onP)}
+  try{
+    if(code!==0)throw new Error('변환하지 못했어요. 파일이 손상됐거나 지원하지 않는 형식일 수 있어요');
+    return new Blob([await ff.readFile(outName)],{type:mime});
+  }finally{try{await ff.deleteFile(inName)}catch(e){}try{await ff.deleteFile(outName)}catch(e){}}
+}
+async function ffAudio(it,fmt){
+  const kbps=+val('akbps'),fade=$('#afade').checked,mono=$('#amono').checked;
+  const [s,e]=getRange('#as','#ae',it.dur||Infinity),d=e-s;
+  const args=['-ss',String(s),'-i',IN];if(isFinite(d))args.push('-t',String(d));
+  args.push('-vn');if(mono)args.push('-ac','1');
+  if(fade){const f=['afade=t=in:d=2'];if(isFinite(d))f.push('afade=t=out:st='+Math.max(0,d-2).toFixed(2)+':d=2');args.push('-af',f.join(','))}
+  const C={mp3:['-c:a','libmp3lame','-b:a',kbps+'k'],m4a:['-c:a','aac','-b:a',kbps+'k'],ogg:['-c:a','libvorbis','-b:a',kbps+'k'],wav:['-c:a','pcm_s16le'],flac:['-c:a','flac']}[fmt];
+  const M={mp3:'audio/mpeg',m4a:'audio/mp4',ogg:'audio/ogg',wav:'audio/wav',flac:'audio/flac'};
+  const blob=await ffRun(it,[...args,...C,'out.'+fmt],'out.'+fmt,M[fmt]);
+  return {blob,ext:fmt,info:(isFinite(d)?fmtT(d)+' · ':'')+(fmt==='wav'||fmt==='flac'?'무손실':kbps+'kbps')};
+}
+async function ffVideo(it){
+  const fmt=val('vfmt'),maxH=+$('#vres').value,q=val('vq'),mute=$('#vmute').checked;
+  const [s,e]=getRange('#vs','#ve',it.dur||Infinity),d=e-s;
+  const args=['-ss',String(s),'-i',IN];if(isFinite(d))args.push('-t',String(d));
+  if(maxH)args.push('-vf','scale=w=if(gt(iw\\,ih)\\,-2\\,trunc(min('+maxH+'\\,iw)/2)*2):h=if(gt(iw\\,ih)\\,trunc(min('+maxH+'\\,ih)/2)*2\\,-2)');
+  const crf={'6000000':'23','2500000':'28','1000000':'33'}[q]||'28',vb={'6000000':'4M','2500000':'2M','1000000':'800k'}[q]||'2M',qv={'23':'3','28':'5','33':'8'}[crf];
+  const x264=['-c:v','libx264','-preset','ultrafast','-crf',crf,'-pix_fmt','yuv420p'];
+  const V={mp4:x264,mov:x264,mkv:x264,webm:['-c:v','libvpx','-deadline','realtime','-cpu-used','8','-b:v',vb],avi:['-c:v','mpeg4','-q:v',qv]}[fmt];
+  const A=mute?['-an']:{webm:['-c:a','libopus','-b:a','128k'],avi:['-c:a','libmp3lame','-b:a','128k']}[fmt]||['-c:a','aac','-b:a','128k'];
+  const extra=fmt==='mp4'||fmt==='mov'?['-movflags','+faststart']:[];
+  const M={mp4:'video/mp4',mov:'video/quicktime',mkv:'video/x-matroska',webm:'video/webm',avi:'video/x-msvideo'};
+  const blob=await ffRun(it,[...args,...V,...A,...extra,'out.'+fmt],'out.'+fmt,M[fmt]);
+  return {blob,ext:fmt,info:(isFinite(d)?fmtT(d)+' · ':'')+'빠른 엔진'};
+}
+
 async function convAudio(it){
-  if(!window.lamejs)throw new Error('MP3 도구를 불러오지 못했어요. 인터넷 연결 후 새로고침해 주세요');
+  const afmt=val('afmt')||'mp3';
+  if(FF&&afmt!=='mp3')return ffAudio(it,afmt);
+  if(!window.lamejs){if(FF)return ffAudio(it,'mp3');throw new Error('MP3 도구를 불러오지 못했어요. 인터넷 연결 후 새로고침해 주세요')}
   const kbps=+val('akbps'),fade=$('#afade').checked,mono=$('#amono').checked;
   setProg(it,.05,'소리 읽는 중');
-  const ab=await decodeAudio(it.file);
+  let ab;try{ab=await decodeAudio(it.file)}catch(err){if(FF)return ffAudio(it,'mp3');throw err}
   const [s,e]=getRange('#as','#ae',ab.duration);
   const sr=ab.sampleRate,i0=Math.floor(s*sr),i1=Math.min(ab.length,Math.floor(e*sr));
   const nch=ab.numberOfChannels,ch=(mono||nch===1)?1:2;
@@ -550,7 +636,11 @@ async function convGif(it){
 }
 async function convVideo(it){
   if(val('vfmt')==='gif')return convGif(it);
-  const fmt=val('vfmt'),mime=pickMime(fmt);
+  if(FF&&it.file.size<1.5e9){
+    try{return await ffVideo(it)}
+    catch(err){if(!(err&&err.ffLoad)||!['mp4','webm'].includes(val('vfmt')))throw err;toast('빠른 엔진을 못 불러와 녹화 방식으로 바꿔요')}
+  }
+  const fmt=val('vfmt'),mime=['mp4','webm'].includes(val('vfmt'))?pickMime(val('vfmt')):null;
   if(!mime)throw new Error('이 브라우저는 '+(fmt||'').toUpperCase()+' 영상을 만들 수 없어요');
   const maxH=+$('#vres').value,vbps=+val('vq'),mute=$('#vmute').checked;
   const v=document.createElement('video');v.playsInline=true;v.preload='auto';const u=URL.createObjectURL(it.file);v.src=u;

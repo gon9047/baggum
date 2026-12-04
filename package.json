@@ -1,0 +1,11 @@
+{
+  "name": "baggum",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/copy-ffmpeg.mjs"
+  },
+  "dependencies": {
+    "@ffmpeg/ffmpeg": "^0.12.10"
+  }
+}

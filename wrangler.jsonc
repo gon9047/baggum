@@ -1,7 +1,12 @@
 {
-  // 바꿈: index.html 하나짜리 정적 사이트 (서버 코드 없음)
+  // 바꿈: 정적 사이트. 배포 전에 ffmpeg 실행 파일을 public/ffmpeg 로 복사한다.
   "name": "baggum",
   "compatibility_date": "2025-06-01",
+  "workers_dev": true,
+  "preview_urls": true,
+  "build": {
+    "command": "node scripts/copy-ffmpeg.mjs"
+  },
   "assets": {
     "directory": "./public",
     "not_found_handling": "single-page-application"
