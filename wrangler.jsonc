@@ -1,0 +1,9 @@
+{
+  // 바꿈: index.html 하나짜리 정적 사이트 (서버 코드 없음)
+  "name": "baggum",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application"
+  }
+}

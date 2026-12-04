@@ -9,9 +9,10 @@
 - **영상**: MP4 · WEBM 변환, GIF 만들기, 해상도 · 용량 줄이기, 구간 자르기, 무음 영상
 
 ## 구조
-- `index.html` 한 파일이 사이트 전체예요.
+- `public/index.html` 한 파일이 사이트 전체예요.
+- `wrangler.jsonc`는 Cloudflare Workers 설정이에요. `public` 폴더를 그대로 띄워요.
 - 필요한 도구(pdf.js, jsPDF, pdf-lib, PptxGenJS, heic2any, lamejs, JSZip, gifenc)는 쓸 때 CDN에서 불러와요.
 
 ## 배포
-Cloudflare Pages가 이 저장소의 `main` 브랜치를 바라보고 있어요. 고친 내용을 `main`에 올리면 1~2분 뒤 사이트에 자동 반영돼요.
-빌드 명령은 없고, 출력 폴더는 저장소 맨 위(`/`)예요.
+Cloudflare Workers(GitHub 연결)가 이 저장소의 `main` 브랜치를 바라보고 있어요. 고친 내용을 `main`에 올리면 1~2분 뒤 사이트에 자동 반영돼요.
+빌드 명령은 없고, 배포 명령은 `npx wrangler deploy`예요.
