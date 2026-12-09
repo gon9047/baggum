@@ -91,7 +91,7 @@ input[type=range]{width:100%;accent-color:var(--sky);min-height:32px}
       <h2>PDF 설정</h2>
       <div class="f"><label for="pop">할 일</label><select id="pop">
         <option value="toimg">PDF → 사진 (JPG · PNG)</option><option value="toppt">PDF → PPT (파워포인트)</option>
-        <option value="fromimg">사진 → PDF (여러 장을 하나로)</option><option value="edit">PDF 편집 · 합치기</option></select></div>
+        <option value="fromimg">사진 → PDF (여러 장을 하나로)</option><option value="edit">PDF 편집 · 합치기</option><option value="size">PDF 용량 줄이기 · 키우기</option></select></div>
       <div data-po="toimg">
         <div class="f"><span class="lb">사진 형식</span><div class="seg">
           <label><input type="radio" name="pimg" value="jpg" checked><span>JPG</span></label>
@@ -108,6 +108,16 @@ input[type=range]{width:100%;accent-color:var(--sky);min-height:32px}
           <label><input type="radio" name="ppage" value="a4" checked><span>A4에 맞추기</span></label>
           <label><input type="radio" name="ppage" value="fit"><span>사진 크기 그대로</span></label></div></div>
         <p class="note">목록 순서대로 쪽이 돼요. ↑ 버튼으로 순서를 바꾸세요.</p>
+      </div>
+      <div data-po="size" class="hide">
+        <div class="f"><label for="psz">어떻게 할까요?</label><select id="psz">
+          <option value="light">살짝 줄이기 (글자 그대로)</option>
+          <option value="mid" selected>보통으로 줄이기</option>
+          <option value="strong">많이 줄이기</option>
+          <option value="target">목표 용량 이하로 맞추기</option>
+          <option value="up">용량 키우기 (고해상도로 다시 저장)</option></select>
+          <input class="ti hide" id="pszMb" type="number" min="0.1" step="0.1" placeholder="몇 MB 이하로? (예: 5)" style="margin-top:8px"></div>
+        <p class="note" id="pszNote"></p>
       </div>
       <div data-po="edit" class="hide"><p class="note">PDF를 여러 개 넣으면 목록 순서대로 이어 붙여요. '페이지 편집 열기'를 누르면 쪽마다 돌리기 · 지우기 · 순서 바꾸기를 할 수 있어요.</p></div>
     </div>
@@ -723,6 +733,61 @@ async function pdfToPpt(it){
   doc.destroy();setProg(it,.95,'파일로 묶는 중');
   return {blob:await pp.write({outputType:'blob'}),ext:'pptx',info:'슬라이드 '+n+'장'};
 }
+/* PDF 용량 바꾸기: 살짝=구조 정리, 나머지=쪽을 사진으로 다시 만들기 */
+const PSZ_NOTE={
+  light:'글자·링크는 그대로 두고 파일 구조만 정리해요. 줄어드는 양은 파일마다 달라요(0~30%).',
+  mid:'쪽을 사진으로 다시 만들어 크게 줄여요. 대신 글자 선택·검색은 안 돼요. 서류 제출용 스캔 PDF에 좋아요.',
+  strong:'가장 작게 줄여요. 글자가 조금 흐려질 수 있어요. 글자 선택·검색은 안 돼요.',
+  target:'정한 용량 이하가 될 때까지 단계적으로 줄여요. 제출 사이트에 "○MB 이하" 조건이 있을 때 쓰세요.',
+  up:'쪽을 고해상도(300dpi) 사진으로 다시 저장해 용량이 커져요. 원본보다 더 선명해지지는 않아요. "○MB 이상" 조건이 있을 때만 쓰세요.'
+};
+const syncPsz=()=>{const v=$('#psz').value;$('#pszMb').classList.toggle('hide',v!=='target');$('#pszNote').textContent=PSZ_NOTE[v]};
+$('#psz').addEventListener('change',syncPsz);syncPsz();
+async function pdfLight(file){
+  const {PDFDocument}=await LIB.pdflib();
+  const d=await PDFDocument.load(await file.arrayBuffer(),{ignoreEncryption:true});
+  return new Blob([await d.save({useObjectStreams:true})],{type:'application/pdf'});
+}
+async function pdfRaster(it,dpi,q,label){
+  const {jsPDF}=await LIB.jspdf(),doc=await openPdf(it.file),n=doc.numPages;let pdf=null;
+  for(let i=1;i<=n;i++){
+    const page=await doc.getPage(i),vp=page.getViewport({scale:1}),c=await renderPage(page,dpi/72);
+    const o=vp.width>vp.height?'l':'p';
+    if(!pdf)pdf=new jsPDF({unit:'pt',format:[vp.width,vp.height],orientation:o,compress:true});else pdf.addPage([vp.width,vp.height],o);
+    pdf.addImage(c.toDataURL('image/jpeg',q),'JPEG',0,0,vp.width,vp.height,undefined,'FAST');
+    setProg(it,i/n*.95,label+' '+i+'/'+n+'쪽');await sleep(0);
+  }
+  doc.destroy();
+  return pdf.output('blob');
+}
+async function pdfSize(it){
+  const mode=$('#psz').value,orig=it.file.size,base=stem(it.file.name);
+  const pct=b=>{const r=Math.round(100*(b.size-orig)/orig);return (r>0?'+':'')+r+'%'};
+  const done=(blob,tag,msg)=>({blob,ext:'pdf',name:base+'_'+tag+'.pdf',info:fmtB(orig)+' → '+fmtB(blob.size)+' ('+pct(blob)+')'+(msg?' · '+msg:'')});
+  if(mode==='light'){
+    setProg(it,.3,'정리하는 중');const b=await pdfLight(it.file);
+    return b.size<orig?done(b,'정리'):done(it.file.slice(0,orig,'application/pdf'),'정리','이미 정리된 파일이라 더 줄지 않았어요. 보통으로 줄이기를 써 보세요');
+  }
+  if(mode==='up')return done(await pdfRaster(it,300,.95,'고해상도로 저장 중'),'고해상도');
+  if(mode==='mid'||mode==='strong'){
+    const b=mode==='mid'?await pdfRaster(it,150,.72,'줄이는 중'):await pdfRaster(it,96,.5,'많이 줄이는 중');
+    return b.size<orig?done(b,'용량줄임'):done(it.file.slice(0,orig,'application/pdf'),'용량줄임','이미 작은 파일이라 원본을 그대로 드려요');
+  }
+  const lim=parseFloat($('#pszMb').value)*1048576;
+  if(!(lim>0))throw new Error('목표 용량을 MB로 적어 주세요 (예: 5)');
+  if(orig<=lim)return done(it.file.slice(0,orig,'application/pdf'),'용량줄임','이미 목표보다 작아요');
+  let best=await pdfLight(it.file);
+  if(best.size<=lim)return done(best,'용량줄임','목표 달성');
+  const steps=[[150,.75],[120,.62],[100,.5],[80,.42],[72,.32]];
+  for(let k=0;k<steps.length;k++){
+    const [dpi,q]=steps[k];
+    const b=await pdfRaster(it,dpi,q,(k+1)+'/'+steps.length+'단계 줄이는 중');
+    if(b.size<best.size)best=b;
+    if(b.size<=lim)return done(b,'용량줄임','목표 달성');
+  }
+  return done(best,'용량줄임','최대한 줄였지만 목표보다 커요. PDF를 나눠서 올려 보세요');
+}
+
 async function imgsToPdf(list){
   const {jsPDF}=await LIB.jspdf(),size=val('ppage');let pdf=null,k=0;
   for(const it of list){
@@ -900,7 +965,7 @@ async function translatePdf(it){
 }
 
 const RUN={image:convImage,audio:convAudio,video:convVideo,
-  pdf:it=>$('#pop').value==='toppt'?pdfToPpt(it):pdfToImg(it),
+  pdf:it=>({toppt:pdfToPpt,size:pdfSize}[$('#pop').value]||pdfToImg)(it),
   trans:it=>isPdf(it.file)?translatePdf(it):translateImage(it)};
 $('#goAll').addEventListener('click',async()=>{
   if(isComb())return runCombine();
